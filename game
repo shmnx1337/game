@@ -1,0 +1,117 @@
+import random
+import sounddevice as sd
+import scipy.io.wavfile as wav
+import speech_recognition as sr
+from googletrans import Translator
+
+words_by_level = {
+    "easy": ["кот", "собака", "яблоко", "молоко", "солнце", "Ветер", "Вода", "Дерево", "Море", "	Лес"],
+    "medium": ["банан", "школа", "друг", "окно", "жёлтый", "Проблема", "Команда", "Исследование", "Проект", "Состояние"],
+    "hard": ["технология", "университет", "информация", "произношение", "воображение", "Зависимость", "Любитель", "Комиссия", "уверенность", "Доброта"]
+}
+
+translator = Translator()
+
+print("ИГРА-ПЕРЕВОДЧИК")
+print("Тебе будет показано слово на русском языке.")
+print("Твоя задача — произнести его перевод на английском.")
+print()
+
+print("Выбери уровень сложности:")
+print("1 - лёгкий")
+print("2 - средний")
+print("3 - сложный")
+
+choice = input("Твой выбор: ")
+
+if choice == "1":
+    level = "easy"
+elif choice == "2":
+    level = "medium"
+elif choice == "3":
+    level = "hard"
+else:
+    print("Неверный выбор, выбран лёгкий уровень.")
+    level = "easy"
+
+score = 0
+mistakes = 0
+max_mistakes = 3
+round_number = 1
+
+print()
+print("РЕЖИМ ВЫЖИВАНИЕ")
+print("Игра идёт до тех пор, пока ты не сделаешь 3 ошибки.")
+print("Старайся набрать как можно больше баллов!")
+print()
+
+while mistakes < max_mistakes:
+    word = random.choice(words_by_level[level])
+
+    print("=" * 40)
+    print(f"Раунд {round_number}")
+    print(f"Слово на русском: {word}")
+    print("Произнеси перевод на английском...")
+    print("=" * 40)
+
+    duration = 5
+    sample_rate = 44100
+
+    recording = sd.rec(
+        int(duration * sample_rate),
+        samplerate=sample_rate,
+        channels=1,
+        dtype="int16"
+    )
+
+    sd.wait()
+
+    wav.write("voice.wav", sample_rate, recording)
+
+    recognizer = sr.Recognizer()
+
+    try:
+        with sr.AudioFile("voice.wav") as source:
+            audio = recognizer.record(source)
+
+        recognized = recognizer.recognize_google(audio, language="en-US")
+        recognized = recognized.lower().strip()
+
+        correct_translation = translator.translate(word, src="ru", dest="en").text
+        correct_translation = correct_translation.lower().strip()
+
+        print()
+        print(f"Ты сказал: {recognized}")
+        print(f"Правильный перевод: {correct_translation}")
+
+        if recognized == correct_translation:
+            print("✅ Правильно! +1 балл")
+            score += 1
+        else:
+            print("❌ Неправильно!")
+            mistakes += 1
+
+    except sr.UnknownValueError:
+        print("❌ Речь не распознана.")
+        mistakes += 1
+
+    except sr.RequestError:
+        print("❌ Ошибка подключения к сервису распознавания речи.")
+        mistakes += 1
+
+    except Exception as error:
+        print("❌ Произошла ошибка:")
+        print(error)
+        mistakes += 1
+
+    print(f"Баллы: {score}")
+    print(f"Ошибки: {mistakes}/{max_mistakes}")
+    print()
+
+    round_number += 1
+
+print("=" * 40)
+print("GAME OVER!")
+print(f"Ты продержался раундов: {round_number - 1}")
+print(f"Твой результат: {score} баллов")
+print("=" * 40)
